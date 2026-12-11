@@ -30,6 +30,13 @@ jobs:
           git apply "$GITHUB_WORKSPACE/.github/cozyo-nacos/adapter-3.3.1.patch"
           mvn -B -ntp -Dnacos.version=3.3.1 -Dmaven.test.skip=true clean package
           cp target/nacos-api-legacy-adapter-3.2.0.jar "$RUNNER_TEMP/nacos-api-legacy-adapter.jar"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cozyo-nacos-release-3.3.1-${{ github.sha }}
+          path: |
+            distribution/target/nacos-server-3.3.1.tar.gz
+            ${{ runner.temp }}/nacos-api-legacy-adapter.jar
+          retention-days: 7
       - name: Assemble candidate image from full distribution
         run: |
           mkdir -p "$RUNNER_TEMP/nacos-image"
@@ -43,7 +50,7 @@ jobs:
           sha256sum "$RUNNER_TEMP/cozyo-nacos-image.tar.zst" > "$RUNNER_TEMP/cozyo-nacos-image.tar.zst.sha256"
       - uses: actions/upload-artifact@v4
         with:
-          name: cozyo-nacos-3.3.1-${{ github.sha }}
+          name: cozyo-nacos-image-3.3.1-${{ github.sha }}
           path: |
             ${{ runner.temp }}/cozyo-nacos-image.tar.zst
             ${{ runner.temp }}/cozyo-nacos-image.tar.zst.sha256
