@@ -1,3 +1,15 @@
+diff --git a/pom.xml b/pom.xml
+index bce4d65..a2c5fb0 100644
+--- a/pom.xml
++++ b/pom.xml
+@@ -103,6 +103,7 @@
+                 <configuration>
+                     <source>${maven.compiler.source}</source>
+                     <target>${maven.compiler.target}</target>
++                    <parameters>true</parameters>
+                     <encoding>${project.build.sourceEncoding}</encoding>
+                 </configuration>
+             </plugin>
 diff --git a/src/main/java/com/alibaba/nacos/legacy/adapter/auth/LegacyAuthUserController.java b/src/main/java/com/alibaba/nacos/legacy/adapter/auth/LegacyAuthUserController.java
 index c405e75..c5045c5 100644
 --- a/src/main/java/com/alibaba/nacos/legacy/adapter/auth/LegacyAuthUserController.java
