@@ -54,7 +54,7 @@ index c405e75..c5045c5 100644
          }
          IdentityContext identityContext = RequestContextHolder.getContext().getAuthContext().getIdentityContext();
 diff --git a/src/main/java/com/alibaba/nacos/legacy/adapter/config/ConfigController.java b/src/main/java/com/alibaba/nacos/legacy/adapter/config/ConfigController.java
-index a82ac73..590ef13 100644
+index a82ac73..1601b50 100644
 --- a/src/main/java/com/alibaba/nacos/legacy/adapter/config/ConfigController.java
 +++ b/src/main/java/com/alibaba/nacos/legacy/adapter/config/ConfigController.java
 @@ -17,6 +17,7 @@
@@ -85,7 +85,7 @@ index a82ac73..590ef13 100644
  import com.alibaba.nacos.config.server.result.code.ResultCodeEnum;
  import com.alibaba.nacos.config.server.service.ConfigOperationService;
 -import com.alibaba.nacos.config.server.service.ConfigSubService;
-+import com.alibaba.nacos.config.server.service.listener.ConfigListenerStateService;
++import com.alibaba.nacos.config.server.service.listener.ConfigListenerStateDelegate;
  import com.alibaba.nacos.config.server.service.repository.ConfigInfoGrayPersistService;
  import com.alibaba.nacos.config.server.service.repository.ConfigInfoPersistService;
  import com.alibaba.nacos.config.server.utils.GroupKey;
@@ -94,11 +94,11 @@ index a82ac73..590ef13 100644
      private final ConfigOperationService configOperationService;
      
 -    private final ConfigSubService configSubService;
-+    private final ConfigListenerStateService listenerStateService;
++    private final ConfigListenerStateDelegate listenerStateService;
      
      public ConfigController(ConfigServletInner inner, ConfigOperationService configOperationService,
 -            ConfigSubService configSubService, ConfigInfoPersistService configInfoPersistService,
-+            ConfigListenerStateService listenerStateService, ConfigInfoPersistService configInfoPersistService,
++            ConfigListenerStateDelegate listenerStateService, ConfigInfoPersistService configInfoPersistService,
              NamespacePersistService namespacePersistService,
              ConfigInfoGrayPersistService configInfoGrayPersistService) {
          this.inner = inner;
@@ -129,7 +129,7 @@ index a82ac73..590ef13 100644
          group = StringUtils.isBlank(group) ? Constants.DEFAULT_GROUP : group;
          tenant = NamespaceUtil.processNamespaceParameter(tenant);
 -        SampleResult collectSampleResult = configSubService.getCollectSampleResult(dataId, group, tenant, sampleTime);
-+        ConfigListenerInfo collectSampleResult = listenerStateService.getListenerState(dataId, group, tenant);
++        ConfigListenerInfo collectSampleResult = listenerStateService.getListenerState(dataId, group, tenant, true);
          GroupkeyListenserStatus gls = new GroupkeyListenserStatus();
          gls.setCollectStatus(200);
 -        if (collectSampleResult.getLisentersGroupkeyStatus() != null) {
@@ -288,7 +288,7 @@ index 0000000..ecaea25
 +    }
 +}
 diff --git a/src/main/java/com/alibaba/nacos/legacy/adapter/config/ListenerController.java b/src/main/java/com/alibaba/nacos/legacy/adapter/config/ListenerController.java
-index 45184a0..63c83eb 100755
+index 45184a0..9aa652c 100755
 --- a/src/main/java/com/alibaba/nacos/legacy/adapter/config/ListenerController.java
 +++ b/src/main/java/com/alibaba/nacos/legacy/adapter/config/ListenerController.java
 @@ -17,13 +17,13 @@
@@ -303,7 +303,7 @@ index 45184a0..63c83eb 100755
 -import com.alibaba.nacos.config.server.model.SampleResult;
  import com.alibaba.nacos.config.server.paramcheck.ConfigDefaultHttpParamExtractor;
 -import com.alibaba.nacos.config.server.service.ConfigSubService;
-+import com.alibaba.nacos.config.server.service.listener.ConfigListenerStateService;
++import com.alibaba.nacos.config.server.service.listener.ConfigListenerStateDelegate;
  import com.alibaba.nacos.config.server.utils.GroupKey2;
  import com.alibaba.nacos.core.controller.compatibility.Compatibility;
  import com.alibaba.nacos.core.paramcheck.ExtractorManager;
@@ -312,11 +312,11 @@ index 45184a0..63c83eb 100755
  public class ListenerController {
      
 -    private final ConfigSubService configSubService;
-+    private final ConfigListenerStateService listenerStateService;
++    private final ConfigListenerStateDelegate listenerStateService;
      
 -    public ListenerController(ConfigSubService configSubService) {
 -        this.configSubService = configSubService;
-+    public ListenerController(ConfigListenerStateService listenerStateService) {
++    public ListenerController(ConfigListenerStateDelegate listenerStateService) {
 +        this.listenerStateService = listenerStateService;
      }
      
@@ -326,7 +326,7 @@ index 45184a0..63c83eb 100755
              @RequestParam(value = "tenant", required = false) String tenant,
              @RequestParam(value = "sampleTime", required = false, defaultValue = "1") int sampleTime, ModelMap modelMap) {
 -        SampleResult collectSampleResult = configSubService.getCollectSampleResultByIp(ip, sampleTime);
-+        ConfigListenerInfo collectSampleResult = listenerStateService.getListenerStateByIp(ip, tenant);
++        ConfigListenerInfo collectSampleResult = listenerStateService.getListenerStateByIp(ip, tenant, true);
          GroupkeyListenserStatus gls = new GroupkeyListenserStatus();
          gls.setCollectStatus(200);
          Map<String, String> configMd5Status = new HashMap<>(100);
