@@ -14,8 +14,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
@@ -27,6 +27,7 @@ jobs:
           git clone https://github.com/nacos-group/nacos-api-legacy-adapter.git "$RUNNER_TEMP/nacos-api-legacy-adapter"
           cd "$RUNNER_TEMP/nacos-api-legacy-adapter"
           git checkout --detach fc00e35fcf7bf2a5d764a9aa32b51c1e5a924515
+          git apply "$GITHUB_WORKSPACE/.github/cozyo-nacos/adapter-3.3.1.patch"
           mvn -B -ntp -Dnacos.version=3.3.1 -Dmaven.test.skip=true clean package
           cp target/nacos-api-legacy-adapter-3.2.0.jar "$RUNNER_TEMP/nacos-api-legacy-adapter.jar"
       - name: Assemble candidate image from full distribution

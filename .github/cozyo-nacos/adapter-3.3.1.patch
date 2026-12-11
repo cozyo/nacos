@@ -1,0 +1,382 @@
+diff --git a/src/main/java/com/alibaba/nacos/legacy/adapter/auth/LegacyAuthUserController.java b/src/main/java/com/alibaba/nacos/legacy/adapter/auth/LegacyAuthUserController.java
+index c405e75..6f83f0f 100644
+--- a/src/main/java/com/alibaba/nacos/legacy/adapter/auth/LegacyAuthUserController.java
++++ b/src/main/java/com/alibaba/nacos/legacy/adapter/auth/LegacyAuthUserController.java
+@@ -18,6 +18,7 @@ package com.alibaba.nacos.legacy.adapter.auth;
+ 
+ import com.alibaba.nacos.api.model.Page;
+ import com.alibaba.nacos.auth.annotation.Secured;
++import com.alibaba.nacos.auth.config.NacosAuthConfigHolder;
+ import com.alibaba.nacos.common.model.RestResultUtils;
+ import com.alibaba.nacos.common.utils.JacksonUtils;
+ import com.alibaba.nacos.common.utils.StringUtils;
+@@ -28,7 +29,6 @@ import com.alibaba.nacos.plugin.auth.constant.ActionTypes;
+ import com.alibaba.nacos.api.common.ApiType;
+ import com.alibaba.nacos.plugin.auth.exception.AccessException;
+ import com.alibaba.nacos.plugin.auth.impl.authenticate.IAuthenticationManager;
+-import com.alibaba.nacos.plugin.auth.impl.configuration.AuthConfigs;
+ import com.alibaba.nacos.plugin.auth.impl.constant.AuthConstants;
+ import com.alibaba.nacos.plugin.auth.impl.constant.AuthSystemTypes;
+ import com.alibaba.nacos.plugin.auth.impl.persistence.RoleInfo;
+@@ -68,14 +68,12 @@ public class LegacyAuthUserController {
+ 
+     private final NacosUserService userDetailsService;
+     private final NacosRoleService roleService;
+-    private final AuthConfigs authConfigs;
+     private final IAuthenticationManager iAuthenticationManager;
+ 
+     public LegacyAuthUserController(NacosUserService userDetailsService, NacosRoleService roleService,
+-            AuthConfigs authConfigs, IAuthenticationManager iAuthenticationManager) {
++            IAuthenticationManager iAuthenticationManager) {
+         this.userDetailsService = userDetailsService;
+         this.roleService = roleService;
+-        this.authConfigs = authConfigs;
+         this.iAuthenticationManager = iAuthenticationManager;
+     }
+ 
+@@ -105,7 +103,8 @@ public class LegacyAuthUserController {
+     @PostMapping("/admin")
+     @Compatibility(apiType = ApiType.CONSOLE_API, alternatives = "POST ${contextPath:nacos}/v3/auth/user/admin")
+     public Object createAdminUser(@RequestParam(required = false) String password) {
+-        if (AuthSystemTypes.NACOS.name().equalsIgnoreCase(authConfigs.getNacosAuthSystemType())) {
++        if (AuthSystemTypes.NACOS.name().equalsIgnoreCase(
++                NacosAuthConfigHolder.getInstance().getNacosAuthSystemType())) {
+             if (iAuthenticationManager.hasGlobalAdminRole()) {
+                 return RestResultUtils.failed(HttpStatus.CONFLICT.value(), "have admin user cannot use it");
+             }
+diff --git a/src/main/java/com/alibaba/nacos/legacy/adapter/config/ConfigController.java b/src/main/java/com/alibaba/nacos/legacy/adapter/config/ConfigController.java
+index a82ac73..590ef13 100644
+--- a/src/main/java/com/alibaba/nacos/legacy/adapter/config/ConfigController.java
++++ b/src/main/java/com/alibaba/nacos/legacy/adapter/config/ConfigController.java
+@@ -17,6 +17,7 @@
+ package com.alibaba.nacos.legacy.adapter.config;
+ 
+ import com.alibaba.nacos.api.config.ConfigType;
++import com.alibaba.nacos.api.config.model.ConfigListenerInfo;
+ import com.alibaba.nacos.api.exception.NacosException;
+ import com.alibaba.nacos.auth.annotation.Secured;
+ import com.alibaba.nacos.common.model.RestResult;
+@@ -34,14 +35,12 @@ import com.alibaba.nacos.config.server.exception.ConfigAlreadyExistsException;
+ import com.alibaba.nacos.config.server.model.ConfigAdvanceInfo;
+ import com.alibaba.nacos.config.server.model.ConfigAllInfo;
+ import com.alibaba.nacos.config.server.model.ConfigInfo;
+-import com.alibaba.nacos.config.server.model.ConfigInfo4Beta;
+ import com.alibaba.nacos.config.server.model.ConfigInfoGrayWrapper;
+ import com.alibaba.nacos.config.server.model.ConfigListenState;
+ import com.alibaba.nacos.config.server.model.ConfigMetadata;
+ import com.alibaba.nacos.config.server.model.ConfigRequestInfo;
+ import com.alibaba.nacos.config.server.model.GroupkeyListenserStatus;
+ import com.alibaba.nacos.api.config.model.SameConfigPolicy;
+-import com.alibaba.nacos.config.server.model.SampleResult;
+ import com.alibaba.nacos.config.server.model.form.ConfigForm;
+ import com.alibaba.nacos.config.server.model.gray.BetaGrayRule;
+ import com.alibaba.nacos.config.server.model.gray.GrayRuleManager;
+@@ -51,7 +50,7 @@ import com.alibaba.nacos.config.server.paramcheck.ConfigDefaultHttpParamExtracto
+ import com.alibaba.nacos.config.server.paramcheck.ConfigListenerHttpParamExtractor;
+ import com.alibaba.nacos.config.server.result.code.ResultCodeEnum;
+ import com.alibaba.nacos.config.server.service.ConfigOperationService;
+-import com.alibaba.nacos.config.server.service.ConfigSubService;
++import com.alibaba.nacos.config.server.service.listener.ConfigListenerStateService;
+ import com.alibaba.nacos.config.server.service.repository.ConfigInfoGrayPersistService;
+ import com.alibaba.nacos.config.server.service.repository.ConfigInfoPersistService;
+ import com.alibaba.nacos.config.server.utils.GroupKey;
+@@ -131,15 +130,15 @@ public class ConfigController {
+     
+     private final ConfigOperationService configOperationService;
+     
+-    private final ConfigSubService configSubService;
++    private final ConfigListenerStateService listenerStateService;
+     
+     public ConfigController(ConfigServletInner inner, ConfigOperationService configOperationService,
+-            ConfigSubService configSubService, ConfigInfoPersistService configInfoPersistService,
++            ConfigListenerStateService listenerStateService, ConfigInfoPersistService configInfoPersistService,
+             NamespacePersistService namespacePersistService,
+             ConfigInfoGrayPersistService configInfoGrayPersistService) {
+         this.inner = inner;
+         this.configOperationService = configOperationService;
+-        this.configSubService = configSubService;
++        this.listenerStateService = listenerStateService;
+         this.configInfoPersistService = configInfoPersistService;
+         this.namespacePersistService = namespacePersistService;
+         this.configInfoGrayPersistService = configInfoGrayPersistService;
+@@ -183,7 +182,6 @@ public class ConfigController {
+         }
+         
+         // check tenant
+-        final boolean namespaceTransferred = NamespaceUtil.isNeedTransferNamespace(tenant);
+         tenant = NamespaceUtil.processNamespaceParameter(tenant);
+         ParamUtils.checkTenant(tenant);
+         ParamUtils.checkParam(dataId, group, "datumId", content);
+@@ -216,7 +214,6 @@ public class ConfigController {
+         configRequestInfo.setRequestIpApp(RequestUtil.getAppName(request));
+         configRequestInfo.setBetaIps(request.getHeader("betaIps"));
+         configRequestInfo.setCasMd5(request.getHeader("casMd5"));
+-        configRequestInfo.setNamespaceTransferred(namespaceTransferred);
+         
+         boolean publishResult = false;
+         try {
+@@ -391,11 +388,11 @@ public class ConfigController {
+             @RequestParam(value = "sampleTime", required = false, defaultValue = "1") int sampleTime) throws Exception {
+         group = StringUtils.isBlank(group) ? Constants.DEFAULT_GROUP : group;
+         tenant = NamespaceUtil.processNamespaceParameter(tenant);
+-        SampleResult collectSampleResult = configSubService.getCollectSampleResult(dataId, group, tenant, sampleTime);
++        ConfigListenerInfo collectSampleResult = listenerStateService.getListenerState(dataId, group, tenant);
+         GroupkeyListenserStatus gls = new GroupkeyListenserStatus();
+         gls.setCollectStatus(200);
+-        if (collectSampleResult.getLisentersGroupkeyStatus() != null) {
+-            gls.setLisentersGroupkeyStatus(collectSampleResult.getLisentersGroupkeyStatus());
++        if (collectSampleResult.getListenersStatus() != null) {
++            gls.setLisentersGroupkeyStatus(collectSampleResult.getListenersStatus());
+         }
+         return gls;
+     }
+@@ -508,12 +505,12 @@ public class ConfigController {
+     @GetMapping(params = "beta=true")
+     @Secured(action = ActionTypes.READ, signType = SignType.CONFIG)
+     @Compatibility(apiType = ApiType.CONSOLE_API, alternatives = "GET ${contextPath:nacos}/v3/console/cs/config/beta")
+-    public RestResult<ConfigInfo4Beta> queryBeta(@RequestParam(value = "dataId") String dataId,
++    public RestResult<LegacyConfigInfo4Beta> queryBeta(@RequestParam(value = "dataId") String dataId,
+             @RequestParam(value = "group") String group,
+             @RequestParam(value = "tenant", required = false, defaultValue = StringUtils.EMPTY) String tenant) {
+         try {
+             tenant = NamespaceUtil.processNamespaceParameter(tenant);
+-            ConfigInfo4Beta configInfo4Beta = null;
++            LegacyConfigInfo4Beta configInfo4Beta = null;
+             ConfigInfoGrayWrapper beta4Gray = configInfoGrayPersistService.findConfigInfo4Gray(dataId, group, tenant,
+                     "beta");
+             if (Objects.nonNull(beta4Gray)) {
+@@ -521,7 +518,7 @@ public class ConfigController {
+                 Pair<String, String> pair = EncryptionHandler.decryptHandler(dataId, encryptedDataKey,
+                         beta4Gray.getContent());
+                 beta4Gray.setContent(pair.getSecond());
+-                configInfo4Beta = new ConfigInfo4Beta();
++                configInfo4Beta = new LegacyConfigInfo4Beta();
+                 BeanUtils.copyProperties(beta4Gray, configInfo4Beta);
+                 configInfo4Beta.setBetaIps(
+                         GrayRuleManager.deserializeConfigGrayPersistInfo(beta4Gray.getGrayRule()).getExpr());
+@@ -664,7 +661,6 @@ public class ConfigController {
+             return RestResultUtils.buildResult(ResultCodeEnum.DATA_EMPTY, failedData);
+         }
+         
+-        final boolean namespaceTransferred = NamespaceUtil.isNeedTransferNamespace(namespace);
+         namespace = NamespaceUtil.processNamespaceParameter(namespace);
+         if (StringUtils.isNotBlank(namespace) && namespacePersistService.tenantInfoCountByTenantId(namespace) <= 0) {
+             failedData.put("succCount", 0);
+@@ -700,7 +696,7 @@ public class ConfigController {
+         }
+         
+         Map<String, Object> saveResult = batchImportAndPublishConfigs(configInfoList, request, srcUser, namespace,
+-                namespaceTransferred, policy);
++                policy);
+         
+         // unrecognizedCount
+         if (!unrecognizedList.isEmpty()) {
+@@ -897,7 +893,6 @@ public class ConfigController {
+         }
+         configBeansList.removeAll(Collections.singleton(null));
+         
+-        final boolean namespaceTransferred = NamespaceUtil.isNeedTransferNamespace(namespace);
+         namespace = NamespaceUtil.processNamespaceParameter(namespace);
+         if (StringUtils.isNotBlank(namespace) && namespacePersistService.tenantInfoCountByTenantId(namespace) <= 0) {
+             failedData.put("succCount", 0);
+@@ -944,13 +939,13 @@ public class ConfigController {
+             srcUser = RequestUtil.getSrcUserName(request);
+         }
+         Map<String, Object> saveResult = batchImportAndPublishConfigs(configInfoList4Clone, request, srcUser, namespace,
+-                namespaceTransferred, policy);
++                policy);
+ 
+         return RestResultUtils.success("Clone Completed Successfully", saveResult);
+     }
+     
+     private Map<String, Object> batchImportAndPublishConfigs(List<ConfigAllInfo> configAllInfoList, HttpServletRequest request,
+-            String srcUser, String targetNamespaceId, boolean namespaceTransferred, SameConfigPolicy sameConfigPolicy) throws NacosException {
++            String srcUser, String targetNamespaceId, SameConfigPolicy sameConfigPolicy) throws NacosException {
+         Map<String, Object> saveResult = new HashMap<>(16);
+         int succCount = 0;
+         int skipCount = 0;
+@@ -960,7 +955,6 @@ public class ConfigController {
+             ConfigAllInfo configAllInfo = configAllInfoList.get(i);
+             ConfigForm configForm = transferToConfigForm(configAllInfo, srcUser, targetNamespaceId);
+             ConfigRequestInfo configRequestInfo = transferToConfigRequestInfo(request);
+-            configRequestInfo.setNamespaceTransferred(namespaceTransferred);
+             if (sameConfigPolicy != SameConfigPolicy.OVERWRITE) {
+                 configRequestInfo.setUpdateForExist(false);
+             }
+diff --git a/src/main/java/com/alibaba/nacos/legacy/adapter/config/HealthController.java b/src/main/java/com/alibaba/nacos/legacy/adapter/config/HealthController.java
+index 67b0870..a081602 100644
+--- a/src/main/java/com/alibaba/nacos/legacy/adapter/config/HealthController.java
++++ b/src/main/java/com/alibaba/nacos/legacy/adapter/config/HealthController.java
+@@ -49,7 +49,6 @@ public class HealthController {
+     
+     private static final String HEALTH_DOWN = "DOWN";
+     
+-    private static final String HEALTH_WARN = "WARN";
+     
+     private final ServerMemberManager memberManager;
+     
+@@ -67,17 +66,14 @@ public class HealthController {
+     public String getHealth() {
+         // TODO UP DOWN WARN
+         StringBuilder sb = new StringBuilder();
+-        String dbStatus = dataSourceService.getHealth();
++        boolean dbHealthy = dataSourceService.checkMasterWritable();
+         boolean addressServerHealthy = isAddressServerHealthy();
+-        if (dbStatus.contains(HEALTH_UP) && addressServerHealthy) {
++        if (dbHealthy && addressServerHealthy) {
+             sb.append(HEALTH_UP);
+-        } else if (dbStatus.contains(HEALTH_WARN) && addressServerHealthy) {
+-            sb.append("WARN:");
+-            sb.append("slave db (").append(dbStatus.split(":")[1]).append(") down. ");
+         } else {
+             sb.append("DOWN:");
+-            if (dbStatus.contains(HEALTH_DOWN)) {
+-                sb.append("master db (").append(dbStatus.split(":")[1]).append(") down. ");
++            if (!dbHealthy) {
++                sb.append("master db down. ");
+             }
+             
+             if (!addressServerHealthy) {
+diff --git a/src/main/java/com/alibaba/nacos/legacy/adapter/config/LegacyConfigInfo4Beta.java b/src/main/java/com/alibaba/nacos/legacy/adapter/config/LegacyConfigInfo4Beta.java
+new file mode 100644
+index 0000000..ecaea25
+--- /dev/null
++++ b/src/main/java/com/alibaba/nacos/legacy/adapter/config/LegacyConfigInfo4Beta.java
+@@ -0,0 +1,35 @@
++/*
++ * Copyright 1999-2026 Alibaba Group Holding Ltd.
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.alibaba.nacos.legacy.adapter.config;
++
++import com.alibaba.nacos.config.server.model.ConfigInfoGrayWrapper;
++
++/**
++ * Legacy beta configuration response shape.
++ */
++public class LegacyConfigInfo4Beta extends ConfigInfoGrayWrapper {
++
++    private String betaIps;
++
++    public String getBetaIps() {
++        return betaIps;
++    }
++
++    public void setBetaIps(String betaIps) {
++        this.betaIps = betaIps;
++    }
++}
+diff --git a/src/main/java/com/alibaba/nacos/legacy/adapter/config/ListenerController.java b/src/main/java/com/alibaba/nacos/legacy/adapter/config/ListenerController.java
+index 45184a0..63c83eb 100755
+--- a/src/main/java/com/alibaba/nacos/legacy/adapter/config/ListenerController.java
++++ b/src/main/java/com/alibaba/nacos/legacy/adapter/config/ListenerController.java
+@@ -17,13 +17,13 @@
+ package com.alibaba.nacos.legacy.adapter.config;
+ 
+ import com.alibaba.nacos.auth.annotation.Secured;
++import com.alibaba.nacos.api.config.model.ConfigListenerInfo;
+ import com.alibaba.nacos.common.utils.NamespaceUtil;
+ import com.alibaba.nacos.common.utils.StringUtils;
+ import com.alibaba.nacos.config.server.constant.Constants;
+ import com.alibaba.nacos.config.server.model.GroupkeyListenserStatus;
+-import com.alibaba.nacos.config.server.model.SampleResult;
+ import com.alibaba.nacos.config.server.paramcheck.ConfigDefaultHttpParamExtractor;
+-import com.alibaba.nacos.config.server.service.ConfigSubService;
++import com.alibaba.nacos.config.server.service.listener.ConfigListenerStateService;
+ import com.alibaba.nacos.config.server.utils.GroupKey2;
+ import com.alibaba.nacos.core.controller.compatibility.Compatibility;
+ import com.alibaba.nacos.core.paramcheck.ExtractorManager;
+@@ -50,10 +50,10 @@ import java.util.Map;
+ @ExtractorManager.Extractor(httpExtractor = ConfigDefaultHttpParamExtractor.class)
+ public class ListenerController {
+     
+-    private final ConfigSubService configSubService;
++    private final ConfigListenerStateService listenerStateService;
+     
+-    public ListenerController(ConfigSubService configSubService) {
+-        this.configSubService = configSubService;
++    public ListenerController(ConfigListenerStateService listenerStateService) {
++        this.listenerStateService = listenerStateService;
+     }
+     
+     /**
+@@ -66,14 +66,14 @@ public class ListenerController {
+             @RequestParam(value = "all", required = false) boolean all,
+             @RequestParam(value = "tenant", required = false) String tenant,
+             @RequestParam(value = "sampleTime", required = false, defaultValue = "1") int sampleTime, ModelMap modelMap) {
+-        SampleResult collectSampleResult = configSubService.getCollectSampleResultByIp(ip, sampleTime);
++        ConfigListenerInfo collectSampleResult = listenerStateService.getListenerStateByIp(ip, tenant);
+         GroupkeyListenserStatus gls = new GroupkeyListenserStatus();
+         gls.setCollectStatus(200);
+         Map<String, String> configMd5Status = new HashMap<>(100);
+-        if (collectSampleResult.getLisentersGroupkeyStatus() == null) {
++        if (collectSampleResult.getListenersStatus() == null) {
+             return gls;
+         }
+-        Map<String, String> status = collectSampleResult.getLisentersGroupkeyStatus();
++        Map<String, String> status = collectSampleResult.getListenersStatus();
+         tenant = NamespaceUtil.processNamespaceParameter(tenant);
+         for (Map.Entry<String, String> config : status.entrySet()) {
+             if (!StringUtils.isBlank(tenant) && config.getKey().contains(tenant)) {
+diff --git a/src/main/java/com/alibaba/nacos/legacy/adapter/config/v2/ConfigControllerV2.java b/src/main/java/com/alibaba/nacos/legacy/adapter/config/v2/ConfigControllerV2.java
+index 25d928a..998d8a3 100644
+--- a/src/main/java/com/alibaba/nacos/legacy/adapter/config/v2/ConfigControllerV2.java
++++ b/src/main/java/com/alibaba/nacos/legacy/adapter/config/v2/ConfigControllerV2.java
+@@ -131,7 +131,6 @@ public class ConfigControllerV2 {
+             encryptedDataKeyFinal = pair.getFirst();
+         }
+         //fix issue #9783
+-        final boolean namespaceTransferred = NamespaceUtil.isNeedTransferNamespace(configForm.getNamespaceId());
+         configForm.setNamespaceId(NamespaceUtil.processNamespaceParameter(configForm.getNamespaceId()));
+         // check param
+         ParamUtils.checkTenantV2(configForm.getNamespaceId());
+@@ -151,7 +150,6 @@ public class ConfigControllerV2 {
+         configRequestInfo.setRequestIpApp(RequestUtil.getAppName(request));
+         configRequestInfo.setBetaIps(request.getHeader("betaIps"));
+         configRequestInfo.setCasMd5(request.getHeader("casMd5"));
+-        configRequestInfo.setNamespaceTransferred(namespaceTransferred);
+         
+         return Result.success(configOperationService.publishConfig(configForm, configRequestInfo, encryptedDataKeyFinal));
+     }
+diff --git a/src/main/java/com/alibaba/nacos/legacy/adapter/naming/HealthController.java b/src/main/java/com/alibaba/nacos/legacy/adapter/naming/HealthController.java
+index 24f43ea..a8a031b 100644
+--- a/src/main/java/com/alibaba/nacos/legacy/adapter/naming/HealthController.java
++++ b/src/main/java/com/alibaba/nacos/legacy/adapter/naming/HealthController.java
+@@ -51,10 +51,6 @@ import java.util.HashMap;
+ import java.util.List;
+ import java.util.Map;
+ 
+-import static com.alibaba.nacos.naming.constants.RequestConstant.HEALTHY_KEY;
+-import static com.alibaba.nacos.naming.constants.RequestConstant.IP_KEY;
+-import static com.alibaba.nacos.naming.constants.RequestConstant.PORT_KEY;
+-import static com.alibaba.nacos.naming.constants.RequestConstant.VALID_KEY;
+ 
+ /**
+  * Health status related operation controller.
+@@ -68,6 +64,14 @@ import static com.alibaba.nacos.naming.constants.RequestConstant.VALID_KEY;
+ @RequestMapping(UtilsAndCommons.NACOS_NAMING_CONTEXT + UtilsAndCommons.NACOS_NAMING_HEALTH_CONTEXT)
+ @ExtractorManager.Extractor(httpExtractor = NamingDefaultHttpParamExtractor.class)
+ public class HealthController {
++
++    private static final String HEALTHY_KEY = "healthy";
++
++    private static final String VALID_KEY = "valid";
++
++    private static final String IP_KEY = "ip";
++
++    private static final String PORT_KEY = "port";
+     
+     @Autowired
+     private HealthOperatorV2Impl healthOperatorV2;
