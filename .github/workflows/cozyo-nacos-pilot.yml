@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: read
+  packages: write
 
 jobs:
   build:
@@ -37,7 +38,9 @@ jobs:
             distribution/target/nacos-server-3.3.1.tar.gz
             ${{ runner.temp }}/nacos-api-legacy-adapter.jar
           retention-days: 7
-      - name: Assemble candidate image from full distribution
+      - name: Assemble and publish candidate image from full distribution
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           mkdir -p "$RUNNER_TEMP/nacos-image"
           tar -xzf distribution/target/nacos-server-3.3.1.tar.gz -C "$RUNNER_TEMP/nacos-image"
@@ -45,14 +48,8 @@ jobs:
           cp .github/cozyo-nacos/Dockerfile "$RUNNER_TEMP/nacos-image/Dockerfile"
           test -s "$RUNNER_TEMP/nacos-image/nacos/target/nacos-server.jar"
           test -s "$RUNNER_TEMP/nacos-image/nacos/plugins/default-auth-plugin-3.3.1.jar"
-          docker build --pull --platform linux/amd64 -t "cozyo-nacos:3.3.1-${GITHUB_SHA::12}" "$RUNNER_TEMP/nacos-image"
-          docker save "cozyo-nacos:3.3.1-${GITHUB_SHA::12}" | zstd -T0 -3 -o "$RUNNER_TEMP/cozyo-nacos-image.tar.zst"
-          sha256sum "$RUNNER_TEMP/cozyo-nacos-image.tar.zst" > "$RUNNER_TEMP/cozyo-nacos-image.tar.zst.sha256"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: cozyo-nacos-image-3.3.1-${{ github.sha }}
-          path: |
-            ${{ runner.temp }}/cozyo-nacos-image.tar.zst
-            ${{ runner.temp }}/cozyo-nacos-image.tar.zst.sha256
-            distribution/target/nacos-server-3.3.1.tar.gz
-          retention-days: 7
+          image="ghcr.io/cozyo/nacos:3.3.1-${GITHUB_SHA::12}"
+          docker build --pull --platform linux/amd64 -t "$image" "$RUNNER_TEMP/nacos-image"
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$image"
+          docker logout ghcr.io
