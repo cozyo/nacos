@@ -1,0 +1,50 @@
+name: Cozyo Nacos 3.3.1 pilot image
+
+on:
+  push:
+    branches:
+      - codex/nacos-3.3.1-pilot
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - name: Build the complete 3.3.1 distribution from this fork
+        run: mvn -B -ntp '-Prelease-nacos,!dev' -Dmaven.test.skip=true -Drat.skip=true clean install
+      - name: Build the pinned legacy API adapter against this release
+        run: |
+          git clone https://github.com/nacos-group/nacos-api-legacy-adapter.git "$RUNNER_TEMP/nacos-api-legacy-adapter"
+          cd "$RUNNER_TEMP/nacos-api-legacy-adapter"
+          git checkout --detach fc00e35fcf7bf2a5d764a9aa32b51c1e5a924515
+          mvn -B -ntp -Dnacos.version=3.3.1 -Dmaven.test.skip=true clean package
+          cp target/nacos-api-legacy-adapter-3.2.0.jar "$RUNNER_TEMP/nacos-api-legacy-adapter.jar"
+      - name: Assemble candidate image from full distribution
+        run: |
+          mkdir -p "$RUNNER_TEMP/nacos-image"
+          tar -xzf distribution/target/nacos-server-3.3.1.tar.gz -C "$RUNNER_TEMP/nacos-image"
+          cp "$RUNNER_TEMP/nacos-api-legacy-adapter.jar" "$RUNNER_TEMP/nacos-image/adapter.jar"
+          cp .github/cozyo-nacos/Dockerfile "$RUNNER_TEMP/nacos-image/Dockerfile"
+          test -s "$RUNNER_TEMP/nacos-image/nacos/target/nacos-server.jar"
+          test -s "$RUNNER_TEMP/nacos-image/nacos/plugins/default-auth-plugin-3.3.1.jar"
+          docker build --pull --platform linux/amd64 -t "cozyo-nacos:3.3.1-${GITHUB_SHA::12}" "$RUNNER_TEMP/nacos-image"
+          docker save "cozyo-nacos:3.3.1-${GITHUB_SHA::12}" | zstd -T0 -3 -o "$RUNNER_TEMP/cozyo-nacos-image.tar.zst"
+          sha256sum "$RUNNER_TEMP/cozyo-nacos-image.tar.zst" > "$RUNNER_TEMP/cozyo-nacos-image.tar.zst.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cozyo-nacos-3.3.1-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/cozyo-nacos-image.tar.zst
+            ${{ runner.temp }}/cozyo-nacos-image.tar.zst.sha256
+            distribution/target/nacos-server-3.3.1.tar.gz
+          retention-days: 7
